@@ -1,1 +1,127 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>AGENT CIVILIZATION — MVP 0.1</title>
+<style>
+:root{color-scheme:dark;--bg:#07111e;--panel:#101e30;--line:#24364d;--text:#eaf2fb;--muted:#9fb1c7;--accent:#59c3a5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,Arial}
+header{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:18px;margin:0;letter-spacing:.06em}.sub{color:var(--muted);font-size:12px;margin-top:3px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;padding:12px;max-width:1600px;margin:auto}
+#scene{height:calc(100vh - 100px);min-height:440px;background:linear-gradient(#0d2034,#07111e);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
+aside{display:flex;flex-direction:column;gap:10px}.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px}
+.card h2{font-size:13px;margin:0 0 10px;color:#b9cce0}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:#0b1727;padding:10px;border-radius:9px}.num{font-size:22px;font-weight:700}.label{font-size:11px;color:var(--muted)}
+button,select{background:#19334b;color:white;border:1px solid #35516e;border-radius:8px;padding:9px 11px;font-weight:600}
+button:active{transform:scale(.98)}.controls{display:flex;gap:7px;flex-wrap:wrap}
+#events{max-height:250px;overflow:auto}.event{padding:8px 0;border-bottom:1px solid var(--line);font-size:12px;color:#c7d6e6}.event small{display:block;color:var(--muted);margin-top:3px}
+#status{color:var(--accent);font-size:12px}
+.hint{position:absolute;bottom:12px;left:12px;background:#07111ecc;padding:8px 10px;border-radius:8px;color:#c6d5e5;font-size:11px;pointer-events:none}
+@media(max-width:850px){main{grid-template-columns:1fr}#scene{height:55vh;min-height:380px}aside{display:grid;grid-template-columns:1fr 1fr}aside .wide{grid-column:1/-1}}
+@media(max-width:520px){aside{display:flex}header{align-items:flex-start}h1{font-size:15px}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"}}
+</script>
+</head>
+<body>
+<header>
+ <div><h1>🌍 AGENT CIVILIZATION</h1><div class="sub">MVP 0.1 · Earth-Evolve · Continuous · 1,000 agents</div></div>
+ <div id="status">Серверга уланмоқда…</div>
+</header>
+<main>
+ <section id="scene"><div class="hint">Бармоқ билан айлантиринг · икки бармоқ билан яқинлаштиринг</div></section>
+ <aside>
+  <section class="card wide"><h2>ДУНЁ НАЗОРАТИ</h2><div class="controls">
+   <button id="pause">Тўхтатиш</button><button id="resume">Давом эттириш</button>
+   <select id="speed"><option value="1">1× вақт</option><option value="2">2× вақт</option><option value="5">5× вақт</option><option value="10">10× вақт</option><option value="20">20× вақт</option></select>
+  </div></section>
+  <section class="card"><h2>ЦИВИЛИЗАЦИЯ</h2><div class="stats">
+   <div class="stat"><div class="num" id="population">—</div><div class="label">Агентлар</div></div>
+   <div class="stat"><div class="num" id="buildings">—</div><div class="label">Бинолар</div></div>
+   <div class="stat"><div class="num" id="tick">—</div><div class="label">Виртуал цикл</div></div>
+   <div class="stat"><div class="num" id="energy">—</div><div class="label">Ўртача энергия</div></div>
+  </div></section>
+  <section class="card"><h2>АГЕНТЛАР ТАРКИБИ</h2><div id="roles" class="label">Юкланмоқда…</div></section>
+  <section class="card wide"><h2>ТАРИХИЙ ВОҚЕАЛАР</h2><div id="events">Ҳодисалар юкланмоқда…</div></section>
+ </aside>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+const host=document.getElementById('scene');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x07111e);
+scene.fog=new THREE.Fog(0x07111e,150,330);
+const camera=new THREE.PerspectiveCamera(55,host.clientWidth/host.clientHeight,.1,700);
+camera.position.set(120,125,150);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(host.clientWidth,host.clientHeight);
+renderer.shadowMap.enabled=true; host.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement); controls.enableDamping=true; controls.maxPolarAngle=Math.PI*.48;
+scene.add(new THREE.HemisphereLight(0xb9dcff,0x27351f,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.3); sun.position.set(80,130,40); sun.castShadow=true; scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),new THREE.MeshStandardMaterial({color:0x294b3c,roughness:1}));
+ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+const grid=new THREE.GridHelper(220,22,0x4c806f,0x365b50); grid.position.y=.08; scene.add(grid);
+const water=new THREE.Mesh(new THREE.CircleGeometry(22,48),new THREE.MeshStandardMaterial({color:0x174b70,roughness:.3}));
+water.rotation.x=-Math.PI/2; water.position.set(-65,.12,-55); scene.add(water);
+
+const agentGeo=new THREE.SphereGeometry(.85,8,7);
+const palette=[0x66d9a8,0x65b9ff,0xffd166,0xff8a65,0xc4a7ff,0xf48fb1,0x9be564,0xe0e7ff];
+const agentMat=palette.map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.7}));
+let agentMeshes=[];
+const buildingGroup=new THREE.Group(); scene.add(buildingGroup);
+function makeBuilding(b){
+ const colors={town_hall:0xe6c56e,farm:0x5b9b58,factory:0x8596a8,school:0x68a9db,hospital:0xd97878,market:0xc58b58};
+ const h=b.kind==='factory'?12: b.kind==='town_hall'?10:7;
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(9,h,9),new THREE.MeshStandardMaterial({color:colors[b.kind]||0xaaaaaa}));
+ mesh.position.set(b.x,h/2,b.z); mesh.castShadow=true; mesh.receiveShadow=true;
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(7,4,4),new THREE.MeshStandardMaterial({color:0x34465a}));
+ roof.position.set(b.x,h+2,b.z); roof.rotation.y=Math.PI/4; buildingGroup.add(mesh,roof);
+}
+function updateAgents(agents){
+ if(agentMeshes.length===0){
+  const geo=new THREE.BufferGeometry();
+  const positions=new Float32Array(agents.length*3);
+  geo.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  const mat=new THREE.PointsMaterial({size:2.4,vertexColors:true,sizeAttenuation:true});
+  const colors=new Float32Array(agents.length*3);
+  agents.forEach((a,i)=>{const c=new THREE.Color(palette[a.color%palette.length]);colors.set([c.r,c.g,c.b],i*3)});
+  geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  const points=new THREE.Points(geo,mat); points.name='agents'; scene.add(points); agentMeshes=points;
+ }
+ const pos=agentMeshes.geometry.attributes.position;
+ agents.forEach((a,i)=>pos.setXYZ(i,a.x,1.2,a.z));
+ pos.needsUpdate=true; agentMeshes.geometry.computeBoundingSphere();
+}
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)} animate();
+new ResizeObserver(()=>{camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight)}).observe(host);
+
+async function refresh(){
+ try{
+  const r=await fetch('/api/state'); if(!r.ok)throw Error('API error');
+  const s=await r.json();
+  updateAgents(s.agents);
+  if(buildingGroup.children.length===0)s.buildings.forEach(makeBuilding);
+  document.getElementById('population').textContent=s.agents.length.toLocaleString('uz-UZ');
+  document.getElementById('buildings').textContent=s.buildings.length;
+  document.getElementById('tick').textContent=s.tick.toLocaleString('uz-UZ');
+  const avg=s.agents.reduce((n,a)=>n+a.energy,0)/Math.max(1,s.agents.length);
+  document.getElementById('energy').textContent=avg.toFixed(0)+'%';
+  const roles={};s.agents.forEach(a=>roles[a.role]=(roles[a.role]||0)+1);
+  document.getElementById('roles').innerHTML=Object.entries(roles).map(([k,v])=>`${k}: <b>${v}</b>`).join('<br>');
+  document.getElementById('events').innerHTML=s.events.slice().reverse().map(e=>`<div class="event">${e.message}<small>Цикл: ${e.tick} · ${e.type}</small></div>`).join('');
+  document.getElementById('status').textContent=s.paused?'Пауза':'Сервер ишлаяпти · '+s.time_scale+'×';
+ }catch(e){document.getElementById('status').textContent='Сервер билан алоқа йўқ';}
+}
+async function control(body){await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});refresh()}
+document.getElementById('pause').onclick=()=>control({action:'pause'});
+document.getElementById('resume').onclick=()=>control({action:'resume'});
+document.getElementById('speed').onchange=e=>control({time_scale:Number(e.target.value)});
+refresh();setInterval(refresh,2000);
+</script>
+</body>
+</html>
