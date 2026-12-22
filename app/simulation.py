@@ -15,6 +15,7 @@ class WorldSimulation:
         self.lock = threading.RLock()
         self.rng = random.Random(42)
         self.tick = 0
+        self.food_stock = 5000.0
         self.paused = False
         self.time_scale = 1
         self.agents = []
@@ -40,6 +41,7 @@ class WorldSimulation:
             try:
                 data = json.loads(row[0])
                 self.tick = data.get("tick", 0)
+                self.food_stock = data.get("food_stock", 5000.0)
                 self.agents = data.get("agents", [])
                 self.buildings = data.get("buildings", [])
                 self.events = data.get("events", [])[-100:]
@@ -76,7 +78,7 @@ class WorldSimulation:
         self.events = [{
             "tick": 0,
             "type": "world_created",
-            "message": "AGENT CIVILIZATION MVP 0.1 dunyosi yaratildi. 1000 agent faol."
+            "message": "AGENT CIVILIZATION MVP 0.2 dunyosi yaratildi. 1000 agent faol."
         }]
 
     def step(self):
@@ -84,14 +86,22 @@ class WorldSimulation:
             if self.paused:
                 return
             self.tick += 1
+            # Fermerlar umumiy omborga (bozorga) ovqat yetkazadi.
+            farmers = sum(a["role"] == "farmer" for a in self.agents)
+            self.food_stock = min(20000.0, self.food_stock + farmers * 0.4 * self.time_scale)
             for a in self.agents:
                 # Simplified needs and behavior model; not an LLM call per agent.
                 a["age"] += 0.00002 * self.time_scale
                 a["energy"] = max(0, min(100, a["energy"] - 0.025 * self.time_scale))
                 a["food"] = max(0, min(100, a["food"] - 0.04 * self.time_scale))
-                if a["food"] < 35 and a["role"] in ("farmer", "merchant"):
-                    a["food"] = min(100, a["food"] + 1.1 * self.time_scale)
-                if a["energy"] < 40:
+                if a["food"] < 35:
+                    meal = min(30.0, 100 - a["food"], self.food_stock)
+                    a["food"] += meal
+                    self.food_stock -= meal
+                if a["food"] <= 0:
+                    # Och agent dam ololmaydi va tezroq holsizlanadi.
+                    a["energy"] = max(0, a["energy"] - 0.1 * self.time_scale)
+                elif a["energy"] < 40:
                     a["energy"] = min(100, a["energy"] + 0.8 * self.time_scale)
                 # Role-weighted movement.
                 speed = 0.12 if a["role"] in ("driver", "merchant") else 0.06
@@ -118,6 +128,7 @@ class WorldSimulation:
         with self.lock:
             payload = json.dumps({
                 "tick": self.tick,
+                "food_stock": self.food_stock,
                 "agents": self.agents,
                 "buildings": self.buildings,
                 "events": self.events
@@ -156,6 +167,7 @@ class WorldSimulation:
                 "buildings": len(self.buildings),
                 "average_energy": round(avg_energy, 1),
                 "average_food": round(avg_food, 1),
+                "food_stock": round(self.food_stock),
                 "roles": roles,
                 "paused": self.paused,
                 "time_scale": self.time_scale

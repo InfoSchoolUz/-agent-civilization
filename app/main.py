@@ -1,8 +1,11 @@
 import asyncio
+import hmac
+import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -13,7 +16,10 @@ world = WorldSimulation()
 
 async def simulation_loop():
     while True:
-        world.step()
+        try:
+            world.step()
+        except Exception:
+            logging.exception("Simulyatsiya qadamida xatolik")
         await asyncio.sleep(1)
 
 @asynccontextmanager
@@ -23,8 +29,10 @@ async def lifespan(app: FastAPI):
     task.cancel()
     world.save()
 
-app = FastAPI(title="AGENT CIVILIZATION MVP 0.1", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="AGENT CIVILIZATION MVP 0.2", version="0.2.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 class ControlRequest(BaseModel):
     action: str | None = None
@@ -37,7 +45,7 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "project": "AGENT CIVILIZATION", "version": "0.1.0"}
+    return {"status": "ok", "project": "AGENT CIVILIZATION", "version": "0.2.0"}
 
 @app.get("/api/state")
 def state():
@@ -48,7 +56,10 @@ def stats():
     return world.stats()
 
 @app.post("/api/control")
-def control(req: ControlRequest):
+def control(req: ControlRequest, x_admin_token: str = Header(default="")):
+    token = os.getenv("ADMIN_TOKEN", "")
+    if not token or not hmac.compare_digest(x_admin_token.encode(), token.encode()):
+        raise HTTPException(status_code=401, detail="Admin paroli noto‘g‘ri")
     if req.action not in (None, "pause", "resume"):
         raise HTTPException(status_code=400, detail="action pause yoki resume bo‘lishi kerak")
     return world.control(req.action, req.time_scale)
