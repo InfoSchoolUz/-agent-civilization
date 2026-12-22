@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: agent-civilization-mvp
+    runtime: docker
+    healthCheckPath: /api/health
+    plan: free
