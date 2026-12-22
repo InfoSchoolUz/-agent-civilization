@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>AGENT CIVILIZATION — MVP 0.1</title>
+<title>AGENT CIVILIZATION — MVP 0.2</title>
 <style>
 :root{color-scheme:dark;--bg:#07111e;--panel:#101e30;--line:#24364d;--text:#eaf2fb;--muted:#9fb1c7;--accent:#59c3a5}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,Arial}
@@ -28,7 +28,7 @@ button:active{transform:scale(.98)}.controls{display:flex;gap:7px;flex-wrap:wrap
 </head>
 <body>
 <header>
- <div><h1>🌍 AGENT CIVILIZATION</h1><div class="sub">MVP 0.1 · Earth-Evolve · Continuous · 1,000 agents</div></div>
+ <div><h1>🌍 AGENT CIVILIZATION</h1><div class="sub">MVP 0.2 · Earth-Evolve · Continuous · 1,000 agents</div></div>
  <div id="status">Серверга уланмоқда…</div>
 </header>
 <main>
@@ -117,7 +117,13 @@ async function refresh(){
   document.getElementById('status').textContent=s.paused?'Пауза':'Сервер ишлаяпти · '+s.time_scale+'×';
  }catch(e){document.getElementById('status').textContent='Сервер билан алоқа йўқ';}
 }
-async function control(body){await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});refresh()}
+let token='';
+async function control(body){
+ if(!token)token=prompt('Админ пароли:')||'';
+ const r=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':encodeURIComponent(token)},body:JSON.stringify(body)});
+ if(r.status===401){token='';alert('Парол нотўғри ёки серверда ADMIN_TOKEN ўрнатилмаган');}
+ refresh();
+}
 document.getElementById('pause').onclick=()=>control({action:'pause'});
 document.getElementById('resume').onclick=()=>control({action:'resume'});
 document.getElementById('speed').onchange=e=>control({time_scale:Number(e.target.value)});
