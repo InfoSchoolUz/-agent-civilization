@@ -29,7 +29,7 @@ async def lifespan(app: FastAPI):
     task.cancel()
     world.save()
 
-app = FastAPI(title="AGENT CIVILIZATION MVP 0.2", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="AGENT CIVILIZATION MVP 0.3", version="0.3.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
@@ -45,7 +45,7 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "project": "AGENT CIVILIZATION", "version": "0.2.0"}
+    return {"status": "ok", "project": "AGENT CIVILIZATION", "version": "0.3.0"}
 
 @app.get("/api/state")
 def state():
@@ -54,6 +54,17 @@ def state():
 @app.get("/api/stats")
 def stats():
     return world.stats()
+
+@app.get("/api/agent/{agent_id}")
+def agent(agent_id: int):
+    found = world.agent(agent_id)
+    if not found:
+        raise HTTPException(status_code=404, detail="Агент топилмади")
+    return found
+
+@app.get("/api/agents")
+def agents(q: str = ""):
+    return world.search(q)
 
 @app.post("/api/control")
 def control(req: ControlRequest, x_admin_token: str = Header(default="")):
