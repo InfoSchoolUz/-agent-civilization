@@ -79,7 +79,12 @@ const KEYS=Object.keys(ROLE);
 const BNAME={town_hall:'Ҳокимият',farm:'Ферма',factory:'Завод',school:'Мактаб',hospital:'Шифохона',market:'Бозор',house:'Уйлар'};
 const TASK={work:'Ишда',eat:'Овқатга',rest:'Дам олишга'};
 const palette=[0x66d9a8,0x65b9ff,0xffd166,0xff8a65,0xc4a7ff,0xf48fb1,0x9be564,0xe0e7ff];
-let points=null,ids=[];
+let points=null,ids=[],buildings=[];
+const marker=new THREE.Group(); marker.visible=false; scene.add(marker);
+const red=new THREE.MeshBasicMaterial({color:0xff2d2d,depthTest:false});
+const arrow=new THREE.Mesh(new THREE.ConeGeometry(2,5,16),red); arrow.rotation.x=Math.PI; arrow.position.y=6;
+const ring=new THREE.Mesh(new THREE.TorusGeometry(2.5,.35,8,32),red); ring.rotation.x=Math.PI/2; ring.position.y=1.2;
+arrow.renderOrder=ring.renderOrder=10; marker.add(arrow,ring);
 const buildingGroup=new THREE.Group(); scene.add(buildingGroup);
 function makeBuilding(b){
  const colors={town_hall:0xe6c56e,farm:0x5b9b58,factory:0x8596a8,school:0x68a9db,hospital:0xd97878,market:0xc58b58};
@@ -114,7 +119,7 @@ async function refresh(){
  try{
   const r=await fetch('/api/state'); if(!r.ok)throw Error('API error');
   const s=await r.json();
-  updateAgents(s.agents);
+  updateAgents(s.agents); buildings=s.buildings;
   if(buildingGroup.children.length===0)s.buildings.forEach(makeBuilding);
   document.getElementById('population').textContent=s.agents.length.toLocaleString('uz-UZ');
   document.getElementById('buildings').textContent=s.buildings.length;
@@ -129,16 +134,32 @@ async function refresh(){
 }
 const $=id=>document.getElementById(id);
 let token='',selected=null;
-async function show(id){
+function place(a){
+ const b=buildings.find(b=>Math.hypot(a.x-b.x,a.z-b.z)<18);
+ return b?BNAME[b.kind]+' ёнида':'Йўлда';
+}
+function locate(a,focus){
+ const next=new THREE.Vector3(a.x,0,a.z);
+ if(focus){
+  controls.target.copy(next); camera.position.set(a.x+28,38,a.z+38);
+  host.scrollIntoView({behavior:'smooth',block:'start'});
+ }else if(marker.visible){
+  const move=next.clone().sub(marker.position); controls.target.add(move); camera.position.add(move);
+ }
+ marker.position.copy(next); marker.visible=true;
+}
+async function show(id,focus){
  selected=id; const r=await fetch('/api/agent/'+id);
- if(!r.ok){$('info').textContent='Бу агент энди йўқ.';selected=null;return}
+ if(!r.ok){$('info').textContent='Бу агент энди йўқ.';selected=null;marker.visible=false;return}
  const a=await r.json();
- $('info').innerText=`${a.name}\n${ROLE[a.role]} · ${Math.floor(a.age)} ёш · ${TASK[a.task]}\nЭнергия ${Math.round(a.energy)}% · Овқат ${Math.round(a.food)}% · Саломатлик ${Math.round(a.health)}%`;
+ if(selected!==id)return;
+ locate(a,focus);
+ $('info').innerText=`${a.name}\n${ROLE[a.role]} · ${Math.floor(a.age)} ёш · ${TASK[a.task]}\nҚаерда: ${place(a)}\nЭнергия ${Math.round(a.energy)}% · Овқат ${Math.round(a.food)}% · Саломатлик ${Math.round(a.health)}%`;
 }
 $('q').oninput=async e=>{
  const q=e.target.value, list=await (await fetch('/api/agents?q='+encodeURIComponent(q))).json();
  if(q!==e.target.value)return;
- $('found').replaceChildren(...list.map(a=>{const b=document.createElement('button');b.textContent=a.name+' — '+ROLE[a.role];b.onclick=()=>show(a.id);return b}));
+ $('found').replaceChildren(...list.map(a=>{const b=document.createElement('button');b.textContent=a.name+' — '+ROLE[a.role];b.onclick=()=>{$('found').replaceChildren();$('q').value=a.name;$('q').blur();marker.visible=false;show(a.id,true)};return b}));
 };
 const ray=new THREE.Raycaster(); ray.params.Points.threshold=2.5; let down=null;
 renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
@@ -147,7 +168,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
  const r=renderer.domElement.getBoundingClientRect();
  ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
  const hit=ray.intersectObject(points).filter(h=>h.index<ids.length).sort((a,b)=>a.distanceToRay-b.distanceToRay)[0];
- if(hit)show(ids[hit.index]);
+ if(hit){marker.visible=false;show(ids[hit.index],true)}
 });
 async function control(body){
  try{
