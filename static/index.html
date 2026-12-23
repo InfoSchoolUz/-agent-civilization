@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>AGENT CIVILIZATION — MVP 0.2</title>
+<title>AGENT CIVILIZATION — MVP 0.3</title>
 <style>
 :root{color-scheme:dark;--bg:#07111e;--panel:#101e30;--line:#24364d;--text:#eaf2fb;--muted:#9fb1c7;--accent:#59c3a5}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,Arial}
@@ -21,6 +21,9 @@ button:active{transform:scale(.98)}.controls{display:flex;gap:7px;flex-wrap:wrap
 .hint{position:absolute;bottom:12px;left:12px;background:#07111ecc;padding:8px 10px;border-radius:8px;color:#c6d5e5;font-size:11px;pointer-events:none}
 @media(max-width:850px){main{grid-template-columns:1fr}#scene{height:55vh;min-height:380px}aside{display:grid;grid-template-columns:1fr 1fr}aside .wide{grid-column:1/-1}}
 @media(max-width:520px){aside{display:flex}header{align-items:flex-start}h1{font-size:15px}}
+input{background:#0b1727;color:white;border:1px solid #35516e;border-radius:8px;padding:9px;min-width:0;flex:1}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}.row{padding:3px 0}
+#found button{display:block;width:100%;text-align:left;margin-top:5px}#info{margin-top:8px;line-height:1.6}[hidden]{display:none!important}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"}}
@@ -28,21 +31,23 @@ button:active{transform:scale(.98)}.controls{display:flex;gap:7px;flex-wrap:wrap
 </head>
 <body>
 <header>
- <div><h1>🌍 AGENT CIVILIZATION</h1><div class="sub">MVP 0.2 · Earth-Evolve · Continuous · 1,000 agents</div></div>
+ <div><h1>🌍 AGENT CIVILIZATION</h1><div class="sub">MVP 0.3 · Earth-Evolve · Continuous · исмли агентлар</div></div>
  <div id="status">Серверга уланмоқда…</div>
 </header>
 <main>
  <section id="scene"><div class="hint">Бармоқ билан айлантиринг · икки бармоқ билан яқинлаштиринг</div></section>
  <aside>
-  <section class="card wide"><h2>ДУНЁ НАЗОРАТИ</h2><div class="controls">
+  <section class="card wide"><h2>АГЕНТ ҚИДИРИШ</h2><div class="controls"><input id="q" placeholder="Исм ёзинг"></div><div id="found"></div><div id="info" class="label">Қидиринг ёки харитадаги нуқтани босинг.</div></section>
+  <section class="card wide"><h2>ДУНЁ НАЗОРАТИ</h2><form id="login" class="controls"><input id="pw" type="password" placeholder="Админ пароли" autocomplete="current-password"><button>Кириш</button></form><div id="msg" class="label"></div><div id="panel" class="controls" hidden>
    <button id="pause">Тўхтатиш</button><button id="resume">Давом эттириш</button>
    <select id="speed"><option value="1">1× вақт</option><option value="2">2× вақт</option><option value="5">5× вақт</option><option value="10">10× вақт</option><option value="20">20× вақт</option></select>
   </div></section>
+
   <section class="card"><h2>ЦИВИЛИЗАЦИЯ</h2><div class="stats">
    <div class="stat"><div class="num" id="population">—</div><div class="label">Агентлар</div></div>
    <div class="stat"><div class="num" id="buildings">—</div><div class="label">Бинолар</div></div>
    <div class="stat"><div class="num" id="tick">—</div><div class="label">Виртуал цикл</div></div>
-   <div class="stat"><div class="num" id="energy">—</div><div class="label">Ўртача энергия</div></div>
+   <div class="stat"><div class="num" id="energy">—</div><div class="label">Ўртача энергия</div></div><div class="stat"><div class="num" id="food_stock">—</div><div class="label">Омбор</div></div><div class="stat"><div class="num" id="births">—</div><div class="label">Туғилди</div></div><div class="stat"><div class="num" id="deaths">—</div><div class="label">Вафот этди</div></div>
   </div></section>
   <section class="card"><h2>АГЕНТЛАР ТАРКИБИ</h2><div id="roles" class="label">Юкланмоқда…</div></section>
   <section class="card wide"><h2>ТАРИХИЙ ВОҚЕАЛАР</h2><div id="events">Ҳодисалар юкланмоқда…</div></section>
@@ -69,10 +74,12 @@ const grid=new THREE.GridHelper(220,22,0x4c806f,0x365b50); grid.position.y=.08; 
 const water=new THREE.Mesh(new THREE.CircleGeometry(22,48),new THREE.MeshStandardMaterial({color:0x174b70,roughness:.3}));
 water.rotation.x=-Math.PI/2; water.position.set(-65,.12,-55); scene.add(water);
 
-const agentGeo=new THREE.SphereGeometry(.85,8,7);
+const ROLE={farmer:'Фермер',builder:'Қурувчи',engineer:'Муҳандис',teacher:'Ўқитувчи',doctor:'Шифокор',merchant:'Савдогар',driver:'Ҳайдовчи',scientist:'Олим'};
+const KEYS=Object.keys(ROLE);
+const BNAME={town_hall:'Ҳокимият',farm:'Ферма',factory:'Завод',school:'Мактаб',hospital:'Шифохона',market:'Бозор',house:'Уйлар'};
+const TASK={work:'Ишда',eat:'Овқатга',rest:'Дам олишга'};
 const palette=[0x66d9a8,0x65b9ff,0xffd166,0xff8a65,0xc4a7ff,0xf48fb1,0x9be564,0xe0e7ff];
-const agentMat=palette.map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.7}));
-let agentMeshes=[];
+let points=null,ids=[];
 const buildingGroup=new THREE.Group(); scene.add(buildingGroup);
 function makeBuilding(b){
  const colors={town_hall:0xe6c56e,farm:0x5b9b58,factory:0x8596a8,school:0x68a9db,hospital:0xd97878,market:0xc58b58};
@@ -80,22 +87,25 @@ function makeBuilding(b){
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(9,h,9),new THREE.MeshStandardMaterial({color:colors[b.kind]||0xaaaaaa}));
  mesh.position.set(b.x,h/2,b.z); mesh.castShadow=true; mesh.receiveShadow=true;
  const roof=new THREE.Mesh(new THREE.ConeGeometry(7,4,4),new THREE.MeshStandardMaterial({color:0x34465a}));
- roof.position.set(b.x,h+2,b.z); roof.rotation.y=Math.PI/4; buildingGroup.add(mesh,roof);
+ roof.position.set(b.x,h+2,b.z); roof.rotation.y=Math.PI/4;
+ const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');
+ g.fillStyle='#07111ecc';g.fillRect(0,0,256,64);g.fillStyle='#fff';g.font='bold 34px system-ui';g.textAlign='center';g.fillText(BNAME[b.kind],128,44);
+ const label=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));
+ label.position.set(b.x,h+10,b.z);label.scale.set(24,6,1); buildingGroup.add(mesh,roof,label);
 }
-function updateAgents(agents){
- if(agentMeshes.length===0){
+function updateAgents(list){
+ if(!points){
   const geo=new THREE.BufferGeometry();
-  const positions=new Float32Array(agents.length*3);
-  geo.setAttribute('position',new THREE.BufferAttribute(positions,3));
-  const mat=new THREE.PointsMaterial({size:2.4,vertexColors:true,sizeAttenuation:true});
-  const colors=new Float32Array(agents.length*3);
-  agents.forEach((a,i)=>{const c=new THREE.Color(palette[a.color%palette.length]);colors.set([c.r,c.g,c.b],i*3)});
-  geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
-  const points=new THREE.Points(geo,mat); points.name='agents'; scene.add(points); agentMeshes=points;
+  geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(1200*3),3));
+  geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(1200*3),3));
+  points=new THREE.Points(geo,new THREE.PointsMaterial({size:2.4,vertexColors:true}));
+  points.frustumCulled=false; scene.add(points);
  }
- const pos=agentMeshes.geometry.attributes.position;
- agents.forEach((a,i)=>pos.setXYZ(i,a.x,1.2,a.z));
- pos.needsUpdate=true; agentMeshes.geometry.computeBoundingSphere();
+ const {position,color}=points.geometry.attributes, c=new THREE.Color();
+ ids=list.map(a=>a[0]);
+ list.forEach(([id,x,z,r],i)=>{position.setXYZ(i,x,1.2,z);c.set(palette[r]);color.setXYZ(i,c.r,c.g,c.b)});
+ points.geometry.setDrawRange(0,list.length); position.needsUpdate=color.needsUpdate=true;
+ points.geometry.computeBoundingSphere();
 }
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)} animate();
 new ResizeObserver(()=>{camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight)}).observe(host);
@@ -109,24 +119,48 @@ async function refresh(){
   document.getElementById('population').textContent=s.agents.length.toLocaleString('uz-UZ');
   document.getElementById('buildings').textContent=s.buildings.length;
   document.getElementById('tick').textContent=s.tick.toLocaleString('uz-UZ');
-  const avg=s.agents.reduce((n,a)=>n+a.energy,0)/Math.max(1,s.agents.length);
-  document.getElementById('energy').textContent=avg.toFixed(0)+'%';
-  const roles={};s.agents.forEach(a=>roles[a.role]=(roles[a.role]||0)+1);
-  document.getElementById('roles').innerHTML=Object.entries(roles).map(([k,v])=>`${k}: <b>${v}</b>`).join('<br>');
-  document.getElementById('events').innerHTML=s.events.slice().reverse().map(e=>`<div class="event">${e.message}<small>Цикл: ${e.tick} · ${e.type}</small></div>`).join('');
+  $('energy').textContent=s.average_energy.toFixed(0)+'%';
+  for(const k of ['food_stock','births','deaths'])$(k).textContent=s[k];
+  $('roles').innerHTML=KEYS.map((k,i)=>`<div class="row"><span class="dot" style="background:#${palette[i].toString(16).padStart(6,'0')}"></span>${ROLE[k]}: <b>${s.roles[k]}</b></div>`).join('');
+  $('speed').value=s.time_scale; if(selected)show(selected);
+  document.getElementById('events').innerHTML=s.events.slice().reverse().map(e=>`<div class="event">${e.message}<small>Цикл: ${e.tick}</small></div>`).join('');
   document.getElementById('status').textContent=s.paused?'Пауза':'Сервер ишлаяпти · '+s.time_scale+'×';
  }catch(e){document.getElementById('status').textContent='Сервер билан алоқа йўқ';}
 }
-let token='';
+const $=id=>document.getElementById(id);
+let token='',selected=null;
+async function show(id){
+ selected=id; const r=await fetch('/api/agent/'+id);
+ if(!r.ok){$('info').textContent='Бу агент энди йўқ.';selected=null;return}
+ const a=await r.json();
+ $('info').innerText=`${a.name}\n${ROLE[a.role]} · ${Math.floor(a.age)} ёш · ${TASK[a.task]}\nЭнергия ${Math.round(a.energy)}% · Овқат ${Math.round(a.food)}% · Саломатлик ${Math.round(a.health)}%`;
+}
+$('q').oninput=async e=>{
+ const q=e.target.value, list=await (await fetch('/api/agents?q='+encodeURIComponent(q))).json();
+ if(q!==e.target.value)return;
+ $('found').replaceChildren(...list.map(a=>{const b=document.createElement('button');b.textContent=a.name+' — '+ROLE[a.role];b.onclick=()=>show(a.id);return b}));
+};
+const ray=new THREE.Raycaster(); ray.params.Points.threshold=2.5; let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+renderer.domElement.addEventListener('pointerup',e=>{
+ if(!points||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+ const r=renderer.domElement.getBoundingClientRect();
+ ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
+ const hit=ray.intersectObject(points).filter(h=>h.index<ids.length).sort((a,b)=>a.distanceToRay-b.distanceToRay)[0];
+ if(hit)show(ids[hit.index]);
+});
 async function control(body){
- if(!token)token=prompt('Админ пароли:')||'';
- const r=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':encodeURIComponent(token)},body:JSON.stringify(body)});
- if(r.status===401){token='';alert('Парол нотўғри ёки серверда ADMIN_TOKEN ўрнатилмаган');}
+ try{
+  const r=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':token},body:JSON.stringify(body)});
+  const ok=r.ok; $('login').hidden=ok; $('panel').hidden=!ok;
+  $('msg').textContent=ok?'':r.status===401?'Парол нотўғри.':'Хатолик юз берди.';
+ }catch(e){$('msg').textContent='Юбориб бўлмади. Паролда фақат лотин ҳарф ва рақам бўлсин.'}
  refresh();
 }
-document.getElementById('pause').onclick=()=>control({action:'pause'});
-document.getElementById('resume').onclick=()=>control({action:'resume'});
-document.getElementById('speed').onchange=e=>control({time_scale:Number(e.target.value)});
+$('login').onsubmit=e=>{e.preventDefault();token=$('pw').value.trim();control({})};
+$('pause').onclick=()=>control({action:'pause'});
+$('resume').onclick=()=>control({action:'resume'});
+$('speed').onchange=e=>control({time_scale:Number(e.target.value)});
 refresh();setInterval(refresh,2000);
 </script>
 </body>
